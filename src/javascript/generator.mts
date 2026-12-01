@@ -4,6 +4,7 @@ import {
   getHeaderParams,
   getParametersInfo,
   getRefName,
+  getSafeParamName,
   toPascalCase,
 } from "./utils.mjs";
 import type {
@@ -191,7 +192,12 @@ function buildPathParamsRefString(pathParams: Parameter[]): string | undefined {
     return undefined;
   }
 
-  const paramNames = pathParams.map(({ name }) => name).join(",");
+  const paramNames = pathParams
+    .map(({ name }) => {
+      const safeName = getSafeParamName(name);
+      return safeName === name ? name : `${name}: ${safeName}`;
+    })
+    .join(",");
   return `{${paramNames}}`;
 }
 

@@ -2,6 +2,7 @@ import {
   getTsType,
   getDefineParam,
   getParamString,
+  getSafeParamName,
   toPascalCase,
   getSchemaName,
 } from "./utils.mjs";
@@ -155,11 +156,25 @@ function shouldUseQuery(
 
 
 /** Build params string for function calls */
-function buildParamsString(api: ApiAST, usePageParam: boolean): string {
+function buildParamsString(
+  api: ApiAST,
+  usePageParam: boolean,
+  isDestructuring = false,
+): string {
   const parts: string[] = [];
 
   if (api.pathParams.length) {
-    parts.push(api.pathParams.map(({ name }) => name).join(","));
+    parts.push(
+      api.pathParams
+        .map(({ name }) => {
+          const safeName = getSafeParamName(name);
+          // Keep the property name when destructuring, rename only the binding
+          return isDestructuring && safeName !== name
+            ? `${name}: ${safeName}`
+            : safeName;
+        })
+        .join(","),
+    );
   }
 
   if (api.requestBody) {
@@ -186,7 +201,7 @@ function buildQueryKey(api: ApiAST): string {
   const parts = [`${api.serviceName}.key`];
 
   if (api.pathParams.length) {
-    parts.push(...api.pathParams.map(({ name }) => name));
+    parts.push(...api.pathParams.map(({ name }) => getSafeParamName(name)));
   }
 
   if (api.requestBody) {
@@ -205,13 +220,23 @@ function buildQueryKey(api: ApiAST): string {
 }
 
 /** Build TypeScript variables type string */
-function buildVariables(api: ApiAST, context: HookContext): string {
+function buildVariables(
+  api: ApiAST,
+  context: HookContext,
+  useSafeNames = false,
+): string {
   const parts: string[] = [];
 
-  // Path parameters
+  // Path parameters (safe names when they become function parameters)
   api.pathParams.forEach(({ name, required, schema, description }) => {
     parts.push(
-      getDefineParam(name, required, schema, context.config, description),
+      getDefineParam(
+        useSafeNames ? getSafeParamName(name) : name,
+        required,
+        schema,
+        context.config,
+        description,
+      ),
     );
   });
 
@@ -262,12 +287,16 @@ function buildHookParams(
   const params: string[] = [];
 
   if (isQuery) {
-    const variables = buildVariables(api, {
-      config: {} as Config,
-      hasInfiniteQuery: false,
-      hasSuspenseInfiniteQuery: false,
-      hasMutationWithoutVariables: false,
-    });
+    const variables = buildVariables(
+      api,
+      {
+        config: {} as Config,
+        hasInfiniteQuery: false,
+        hasSuspenseInfiniteQuery: false,
+        hasMutationWithoutVariables: false,
+      },
+      true,
+    );
     if (variables.length > 0) {
       params.push(variables);
     }
@@ -444,11 +473,12 @@ function generateQueryHookBody(
 
 /** Generate mutation hook body */
 function generateMutationHookBody(api: ApiAST, config: any): string {
+  const destructuring = buildParamsString(api, false, true);
   return `
     return useMutation({
       mutationFn: (_o) => {
         const { ${
-          config.paramsString ? `${config.paramsString},` : ""
+          destructuring ? `${destructuring},` : ""
         }configOverride } = _o || {};
         return ${api.serviceName}(${
           config.paramsString ? `${config.paramsString},` : ""

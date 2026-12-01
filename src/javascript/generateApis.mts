@@ -2,6 +2,7 @@ import {
   getTsType,
   getDefineParam,
   getParamString,
+  getSafeParamName,
   getSchemaName,
 } from "./utils.mjs";
 import { ApiAST, Config, TypeAST } from "../types.mjs";
@@ -57,7 +58,13 @@ ${getJsdoc({
       /** Path parameters */
       pathParams
         .map(({ name, required, schema, description }) =>
-          getDefineParam(name, required, schema, config, description),
+          getDefineParam(
+            getSafeParamName(name),
+            required,
+            schema,
+            config,
+            description,
+          ),
         )
         .join(",")
     }${pathParams.length > 0 ? "," : ""}${
