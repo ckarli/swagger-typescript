@@ -120,6 +120,34 @@ function getDefineParam(
   );
 }
 
+/**
+ * Identifiers the generated services and hooks declare themselves (function
+ * parameters and locals). A path parameter with one of these names would
+ * redeclare it, so it is bound under `${name}_` instead.
+ */
+const RESERVED_PARAM_NAMES = new Set([
+  "key",
+  "fun",
+  "client",
+  "options",
+  "configOverride",
+  "requestBody",
+  "queryParams",
+  "headerParams",
+  "data",
+  "pages",
+  "rest",
+  "list",
+  "total",
+  "hasMore",
+  "_o",
+  "_param",
+]);
+
+function getSafeParamName(name: string): string {
+  return RESERVED_PARAM_NAMES.has(name) ? `${name}_` : name;
+}
+
 function getParamString(
   name: string,
   required: boolean = false,
@@ -568,6 +596,7 @@ export {
   isAscending,
   getDefineParam,
   getParamString,
+  getSafeParamName,
   getParametersInfo,
   isTypeAny,
   template,
